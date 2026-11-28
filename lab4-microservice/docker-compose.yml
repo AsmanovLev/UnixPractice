@@ -1,0 +1,50 @@
+# Горизонтально масштабируемый сервис: управляющий контейнер (api),
+# брокер (broker), реплицируемые работники (worker) и балансировщик (lb).
+#
+# Масштабирование:  podman-compose up -d --scale worker=5
+services:
+  broker:
+    image: lab4-micro:latest
+    command: ["/dist/broker"]
+    environment:
+      BROKER_ADDR: ":9000"
+      LEASE_SECONDS: "12"   # через сколько задача возвращается в очередь
+
+  worker:
+    image: lab4-micro:latest
+    command: ["/dist/worker"]
+    environment:
+      BROKER_URL: "http://broker:9000"
+      WORKER_ADDR: ":8080"
+    depends_on:
+      - broker
+    deploy:
+      replicas: 3
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 128M
+    restart: unless-stopped
+
+  api:
+    image: lab4-micro:latest
+    command: ["/dist/api"]
+    environment:
+      BROKER_URL: "http://broker:9000"
+      API_ADDR: ":8080"
+    ports:
+      - "8080:8080"
+    depends_on:
+      - broker
+
+  lb:
+    image: lab4-micro:latest
+    command: ["/dist/lb"]
+    environment:
+      WORKER_HOST: "worker"
+      WORKER_PORT: "8080"
+      LB_ADDR: ":8081"
+    ports:
+      - "8081:8081"
+    depends_on:
+      - worker
