@@ -1,11 +1,4 @@
 #!/bin/sh
-# run.sh — поднять сервис: брокер + N реплик воркеров + api + балансировщик.
-#
-#   ./run.sh [N]
-#
-# После запуска:
-#   http://127.0.0.1:8080/jobs       — асинхронные задачи (api)
-#   http://127.0.0.1:8081/compute    — синхронные запросы через балансировщик
 
 set -eu
 
@@ -27,7 +20,6 @@ fi
 sh ./build.sh
 podman build -t lab4-micro:latest . 2>/dev/null || docker build -t lab4-micro:latest .
 
-# shellcheck disable=SC2086
 $COMPOSE up -d --scale "worker=$N"
 
 echo "ждём готовности..."

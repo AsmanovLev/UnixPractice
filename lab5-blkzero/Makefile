@@ -1,10 +1,3 @@
-# Модуль ядра: имитатор /dev/zero (только чтение, забивает буфер нулями).
-#
-# Обычная сборка против заголовков текущего ядра:
-#     make
-#
-# Сборка против конкретного дерева ядра (например, исходников WSL2):
-#     make KDIR=/root/wslk/WSL2-Linux-Kernel-linux-msft-wsl-6.6.87.2
 
 obj-m := blkzero.o
 
@@ -24,7 +17,6 @@ install: all
 uninstall:
 	-rmmod blkzero
 
-# проверка поведения устройства (нужны права root)
 check: install
 	@echo "== размер устройства"
 	blockdev --getsize64 /dev/zerozero

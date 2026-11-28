@@ -1,7 +1,5 @@
-# Единые переводы строк: в репозитории — LF, в рабочем каталоге — как есть.
 * text=auto eol=lf
 
-# скрипты, которые исполняются в *nix-окружении, обязаны быть LF
 *.sh text eol=lf
 *.awk text eol=lf
 *.py text eol=lf
@@ -11,6 +9,5 @@ Dockerfile text eol=lf
 Makefile text eol=lf
 *.yml text eol=lf
 
-# двоичные артефакты
 *.png binary
 *.pdf binary

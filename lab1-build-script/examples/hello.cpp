@@ -1,5 +1,4 @@
-/* Пример на C++: имя выхода в блочном комментарии.
- * Output: hello-cpp */
+// Output: hello-cpp
 
 #include <iostream>
 

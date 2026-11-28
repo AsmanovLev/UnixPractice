@@ -1,19 +1,3 @@
-/*
- * lab3: жёсткие ссылки — дедупликация файлов по содержимому.
- *
- * Задание: консольное приложение на C/C++ (без вызова внешних приложений),
- * которое обходит указанный каталог, считает для каждого файла хэш,
- * и для файлов с совпадающим хэшем оставляет один экземпляр, а остальные
- * заменяет жёсткими ссылками на оставленный.
- *
- * Использование: hl [-n] [-q] [-v] КАТАЛОГ
- *   -n  только показать, что было бы сделано (dry run)
- *   -q  без сводки
- *   -v  печатать каждую замену и каждый пропуск
- *
- * SHA-1 реализован здесь же (FIPS 180-1), внешние процессы не запускаются.
- * Возврат: 0 — успех, 1 — были ошибки, 2 — ошибка аргументов.
- */
 
 #define _POSIX_C_SOURCE 200809L
 #define _FILE_OFFSET_BITS 64
@@ -32,8 +16,6 @@
 #include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
-
-/* ------------------------------------------------------------------ SHA-1 */
 
 typedef struct {
 	uint32_t h[5];
@@ -144,8 +126,6 @@ static void sha1_final(sha1_ctx *c, unsigned char out[20])
 	}
 }
 
-/* --------------------------------------------------------------- утилиты */
-
 static int verbose, quiet, dry;
 
 static void msg(const char *fmt, ...)
@@ -187,8 +167,6 @@ static char *join(const char *dir, const char *name)
 	return p;
 }
 
-/* --------------------------------------------------------- список файлов */
-
 typedef struct {
 	char *path;
 	uint64_t size;
@@ -216,7 +194,6 @@ static void entries_push(entries *e, entry x)
 	e->v[e->n++] = x;
 }
 
-/* рекурсивный обход: собираем только обычные файлы одного устройства */
 static int collect(const char *dir, dev_t rootdev, entries *out)
 {
 	DIR *d = opendir(dir);
@@ -250,7 +227,6 @@ static int collect(const char *dir, dev_t rootdev, entries *out)
 		}
 
 		if (!S_ISREG(st.st_mode)) {
-			/* симлинки, fifo, сокеты, устройства не трогаем */
 			if (verbose)
 				msg("  пропуск (не обычный файл): %s", path);
 			free(path);
@@ -258,7 +234,6 @@ static int collect(const char *dir, dev_t rootdev, entries *out)
 		}
 
 		if (st.st_dev != rootdev) {
-			/* жёсткая ссылка возможна только в пределах одной ФС */
 			msg("hl: пропуск (другая файловая система): %s", path);
 			free(path);
 			continue;
@@ -276,7 +251,6 @@ static int collect(const char *dir, dev_t rootdev, entries *out)
 	return errors;
 }
 
-/* SHA-1 файла; 0 — успех, -1 — ошибка (уже сообщено) */
 static int hash_file(entry *e)
 {
 	unsigned char buf[1 << 16];
@@ -335,12 +309,6 @@ static void hex(const unsigned char h[20], char out[41])
 	out[40] = 0;
 }
 
-/*
- * Заменить файл `victim` жёсткой ссылкой на `keep`.
- * Ссылка создаётся под временным именем в том же каталоге и затем
- * атомарно переименовывается поверх жертвы — так не остаётся окна,
- * в котором файл отсутствует.
- */
 static int relink(const char *keep, const char *victim)
 {
 	char *tmp;
@@ -369,7 +337,6 @@ static int relink(const char *keep, const char *victim)
 			rc = -1;
 			break;
 		}
-		/* EEXIST — редкая коллизия, пробуем следующее имя */
 	}
 	free(tmp);
 	return rc;
@@ -415,7 +382,6 @@ int main(int argc, char **argv)
 		msg("hl: %s: не каталог", root);
 		return 2;
 	}
-	/* убираем завершающий '/', чтобы join() не давал двойных слэшей */
 	char *r = xstrdup(root);
 	size_t rl = strlen(r);
 	while (rl > 1 && r[rl - 1] == '/')
@@ -431,10 +397,6 @@ int main(int argc, char **argv)
 		return errors ? 1 : 0;
 	}
 
-	/*
-	 * Оптимизация: хэшируем только те файлы, у которых размер встречается
-	 * больше одного раза, — хэш совпадает только при совпадении размера.
-	 */
 	qsort(all.v, all.n, sizeof *all.v, cmp_entry_size_then_path);
 
 	size_t run_start = 0;
@@ -456,7 +418,6 @@ int main(int argc, char **argv)
 		run_start = run_end;
 	}
 
-	/* проход по группам одинаковых (размер, хэш) */
 	i = 0;
 	while (i < all.n) {
 		size_t j = i + 1;

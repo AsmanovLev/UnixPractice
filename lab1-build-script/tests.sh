@@ -1,7 +1,4 @@
 #!/bin/sh
-# tests.sh — самопроверка скрипта bs.sh.
-# Запуск: sh tests.sh   (из любого каталога)
-# Возвращает 0, если все проверки прошли.
 
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 BS=$here/bs.sh
@@ -12,7 +9,6 @@ total=0
 work=$(mktemp -d) || exit 1
 trap 'rm -rf -- "$work"' EXIT HUP INT TERM
 
-# изолированный TMPDIR нужен, чтобы проверять уборку временных каталогов
 TMPROOT=$work/tmp
 mkdir -p "$TMPROOT"
 export TMPDIR=$TMPROOT
@@ -28,7 +24,6 @@ bad() {
 	printf 'FAIL %s\n' "$1"
 }
 
-# ожидаемый код возврата + (опционально) наличие файла
 expect() {
 	desc=$1 want=$2 got=$3
 	if [ "$want" = "$got" ]; then
@@ -38,7 +33,6 @@ expect() {
 	fi
 }
 
-# рабочая копия примеров, чтобы мусор не оставался в дереве репозитория
 cp -R "$EX" "$work/src" || exit 1
 
 echo "== обычная сборка C"
@@ -93,8 +87,6 @@ printf '// Output: x\nint main(void){return 0;}\n' > "$work/src/weird.txt"
 sh "$BS" "$work/src/weird.txt" >/dev/null 2>&1
 expect "неизвестное расширение (.txt с Output:)" 8 $?
 
-
-
 echo "== отсутствие компилятора"
 CC=/nonexistent/cc sh "$BS" "$work/src/hello.c" >/dev/null 2>&1
 expect "CC не найден" 5 $?
@@ -110,13 +102,11 @@ if command -v "${PDFLATEX:-pdflatex}" >/dev/null 2>&1; then
 	expect "doc.tex собран" 0 $?
 	[ -f "$work/src/doc.pdf" ] && ok "doc.pdf появился" || bad "нет doc.pdf"
 else
-	# без TeX проверяем хотя бы диагностику отсутствия инструмента
 	PDFLATEX=/nonexistent/pdflatex sh "$BS" "$work/src/doc.tex" >/dev/null 2>&1
 	expect "pdflatex отсутствует — код 5" 5 $?
 fi
 
 echo "== уборка при сигнале"
-# фальшивый компилятор: спит, чтобы успеть послать сигнал
 cat > "$work/fakecc" <<'EOF'
 #!/bin/sh
 sleep 30

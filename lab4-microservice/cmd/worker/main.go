@@ -1,7 +1,3 @@
-// worker — исполнитель задач: тянет задачи из брокера (pull-модель,
-// она же распределяет нагрузку по всем запущенным репликам) и дополнительно
-// отдаёт синхронный эндпоинт /compute, чтобы балансировщик мог проверить,
-// что запросы действительно расходятся по репликам.
 package main
 
 import (
@@ -41,7 +37,6 @@ func main() {
 	var done, failed atomic.Int64
 	client := &http.Client{Timeout: 30 * time.Second}
 
-	// цикл выборки задач: пока брокер отвечает, воркер не простаивает
 	go func() {
 		for {
 			req, err := http.NewRequest(http.MethodGet, *brokerURL+"/task?timeout=5&worker="+url.QueryEscape(*id), nil)
@@ -73,9 +68,6 @@ func main() {
 			}
 
 			var res string
-			// тестовый хук: «slow:<payload>» — длинная задача, нужна, чтобы
-			// убить воркер именно в момент выполнения и проверить возврат
-			// задачи в очередь по истечении аренды
 			if strings.HasPrefix(t.Payload, "slow:") {
 				time.Sleep(10 * time.Second)
 			}
@@ -99,8 +91,6 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	// синхронная работа: используется балансировщиком lb для проверки
-	// распределения запросов по репликам
 	mux.HandleFunc("/compute", func(w http.ResponseWriter, r *http.Request) {
 		payload := r.URL.Query().Get("payload")
 		if payload == "" {

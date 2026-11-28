@@ -1,13 +1,4 @@
 #!/bin/sh
-# wsl-kernel-build.sh — собрать дерево исходников ядра WSL2 с тем же
-# LOCALVERSION, что у работающего ядра, чтобы можно было собрать и загрузить
-# внешний модуль (lab5).
-#
-# Запуск (в WSL, от root):
-#   sh /mnt/c/Users/User/unixlabs/lab5-blkzero/wsl-kernel-build.sh
-#
-# Результат: /root/wslk/WSL2-Linux-Kernel-linux-msft-wsl-<версия>, пригодное
-# для `make -C <каталог> M=<каталог модуля> modules`.
 set -e
 
 VER=${WSL_KERNEL_VER:-6.6.87.2}

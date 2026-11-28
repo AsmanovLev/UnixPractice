@@ -1,16 +1,3 @@
-// broker — очередь задач и хранилище результатов.
-//
-// HTTP API:
-//
-//	POST /tasks            {"payload": "..."}          -> {"id": "..."}
-//	GET  /task?timeout=5                               -> 200 Task | 204
-//	POST /result           {"id": "...", ...}          -> 200
-//	GET  /jobs/{id}                                    -> Task
-//	GET  /stats                                        -> Stats
-//	GET  /healthz                                      -> ok
-//
-// Состояние хранится в памяти: брокер — единственная точка, где известны
-// все задачи, поэтому реплики воркеров могут быть любыми и в любом количестве.
 package main
 
 import (
@@ -49,8 +36,6 @@ func newBroker(lease time.Duration, maxAttempts int) *broker {
 	}
 }
 
-// reap возвращает в очередь задачи, которые взял воркер, но не успел сдать
-// за leaseSeconds: так отказ реплики не теряет работу.
 func (b *broker) reap() {
 	for {
 		time.Sleep(time.Second)

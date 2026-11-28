@@ -1,7 +1,3 @@
-# Горизонтально масштабируемый сервис: управляющий контейнер (api),
-# брокер (broker), реплицируемые работники (worker) и балансировщик (lb).
-#
-# Масштабирование:  podman-compose up -d --scale worker=5
 services:
   broker:
     image: lab4-micro:latest

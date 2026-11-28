@@ -1,13 +1,3 @@
-// blkzero — блочное устройство, имитирующее /dev/zero.
-//
-// Требование: модуль ядра Linux, обслуживающий блочное устройство, которое
-// поддерживает только чтение и забивает весь предоставленный буфер нулями.
-// Запросы на запись отвергаются (BLK_STS_IOERR).
-//
-// Устройство регистрируется через blk-mq (многоочередной блочный слой),
-// размер задаётся параметром модуля size_mb (по умолчанию 8 МиБ).
-//
-// Сборка и проверка — см. README.md и Makefile.
 
 #include <linux/blk-mq.h>
 #include <linux/blkdev.h>
@@ -27,10 +17,6 @@ MODULE_PARM_DESC(size_mb, "размер устройства в МиБ (по у�
 static struct blk_mq_tag_set bz_tag_set;
 static struct gendisk *bz_disk;
 
-/*
- * Обработчик очереди: единственное, что мы умеем, — зануление буферов
- * запросов на чтение. Запись не поддерживается.
- */
 static blk_status_t bz_queue_rq(struct blk_mq_hw_ctx *hctx,
 				const struct blk_mq_queue_data *bd)
 {
@@ -40,12 +26,10 @@ static blk_status_t bz_queue_rq(struct blk_mq_hw_ctx *hctx,
 	blk_mq_start_request(rq);
 
 	if (op_is_write(req_op(rq))) {
-		/* устройство только для чтения */
 		blk_mq_end_request(rq, BLK_STS_IOERR);
 		return BLK_STS_OK;
 	}
 
-	/* чтение: заполняем все сегменты запроса нулями */
 	{
 		struct req_iterator iter;
 		struct bio_vec bvec;
@@ -98,7 +82,6 @@ static int __init bz_init(void)
 	}
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 9, 0)
-	/* в 6.9+ первым аргументом идут ограничения очереди */
 	{
 		struct queue_limits lim = {
 			.logical_block_size = 512,
@@ -128,7 +111,6 @@ static int __init bz_init(void)
 		goto put_disk;
 	}
 
-	/* размер: size_mb МиБ по 512-байтных секторов */
 	set_capacity(bz_disk, (sector_t)size_mb * 1024 * 1024 / 512);
 
 	ret = add_disk(bz_disk);

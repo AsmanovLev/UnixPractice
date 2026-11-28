@@ -1,7 +1,5 @@
-// Package wire — общие структуры обмена между контейнерами.
 package wire
 
-// Task — единица работы в очереди брокера.
 type Task struct {
 	ID       string  `json:"id"`
 	Payload  string  `json:"payload"`
@@ -13,7 +11,6 @@ type Task struct {
 	Attempts int     `json:"attempts,omitempty"`
 }
 
-// Stats — сводка брокера.
 type Stats struct {
 	Queued    int      `json:"queued"`
 	Running   int      `json:"running"`
@@ -24,7 +21,6 @@ type Stats struct {
 	Workers   []string `json:"workers"`
 }
 
-// JobView — ответ api-контейнера клиенту.
 type JobView struct {
 	ID       string `json:"id"`
 	Status   string `json:"status"`
@@ -33,7 +29,6 @@ type JobView struct {
 	Verified bool   `json:"verified"`
 }
 
-// ComputeReply — ответ воркера на синхронный запрос.
 type ComputeReply struct {
 	Worker string `json:"worker"`
 	Result string `json:"result"`

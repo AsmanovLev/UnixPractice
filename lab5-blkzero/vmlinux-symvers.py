@@ -1,29 +1,9 @@
 #!/usr/bin/env python3
-"""vmlinux-symvers.py — восстановить Module.symvers из готового vmlinux.
-
-Зачем: внешний модуль ядра, собранный из исходников, не загрузится в ядро с
-CONFIG_MODVERSIONS, если CRC экспортируемых символов не совпадают с CRC
-работающего ядра. Если конфигурация сборки чуть-чуть отличается от той, которой
-собрано работающее ядро, получаем:
-
-    blkzero: disagrees about version of symbol module_layout
-
-Обходной путь: взять CRC непосредственно из самого ядра. В vmlinux таблицы
-__ksymtab / __kcrctab хранят по 4 (REL_CRCS) или 8 байт на символ, а имена
-лежат в __ksymtab_strings. Символьная таблица (symtab) при этом не нужна —
-поэтому скрипт работает и со «сжатым» vmlinux, где .symtab вырезан.
-
-Использование:
-    ./scripts/extract-vmlinux /path/to/bzImage > vmlinux
-    python3 vmlinux-symvers.py vmlinux > Module.symvers
-    make KDIR=<дерево ядра>          # модуль соберётся с CRC работающего ядра
-"""
 
 import struct
 import sys
 
 SHT_SYMTAB = 2
-
 
 class Elf:
     def __init__(self, data):
@@ -71,7 +51,6 @@ class Elf:
         end = self.d.index(b"\0", off)
         return self.d[off:end].decode("latin1")
 
-
 def main(path):
     e = Elf(open(path, "rb").read())
 
@@ -100,8 +79,6 @@ def main(path):
             if coff is None:
                 continue
             raw = struct.unpack_from("<i", e.d, coff)[0]
-            # CONFIG_MODULE_REL_CRCS: в таблице лежит смещение от слота до
-            # абсолютного символа __crc_<name>, значение которого и есть CRC
             crc_val = (cslot + raw) & 0xFFFFFFFF
             rows.append((crc_val, sym, tab))
 
@@ -114,15 +91,12 @@ def main(path):
             continue
         seen.add(sym)
         kind = "EXPORT_SYMBOL_GPL" if tab.endswith("_gpl") else "EXPORT_SYMBOL"
-        # формат совпадает с тем, что пишет modpost для vmlinux:
-        # crc \t имя \t модуль \t тип экспорта \t пространство имён (пустое)
         print("0x%08x\t%s\tvmlinux\t%s\t" % (crc_val, sym, kind))
 
     print("восстановлено символов: %d" % len(seen), file=sys.stderr)
 
-
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print(__doc__)
+        print("usage: vmlinux-symvers.py <vmlinux|bzImage>")
         raise SystemExit(2)
     main(sys.argv[1])

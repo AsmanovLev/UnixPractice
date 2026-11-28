@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""tests.py — проверки лабораторной работы 4 (горизонтально масштабируемый сервис).
-
-Запуск: python3 tests.py            (нужны podman/docker + compose, python3, curl не нужен)
-        python3 tests.py --scale 7  (другое число реплик)
-
-Проверяется:
-  * сборка бинарников и образа;
-  * сервис из контейнеров поднимается (--scale worker=N);
-  * асинхронные задачи через api проходят полностью и результат проверяем;
-  * задачи распределяются по всем репликам воркеров (пул через брокер);
-  * синхронные запросы через балансировщик попадают на все реплики (round-robin);
-  * отказ одной реплики не ломает сервис: оставшиеся добирают задачи.
-"""
 
 import collections
 import json
@@ -35,12 +22,10 @@ LB = "http://127.0.0.1:8081"
 total = 0
 fails = 0
 
-
 def ok(msg):
     global total
     total += 1
     print("ok   %s" % msg)
-
 
 def bad(msg):
     global total, fails
@@ -48,13 +33,11 @@ def bad(msg):
     fails += 1
     print("FAIL %s" % msg)
 
-
 def check(desc, want, got):
     if want == got:
         ok("%s (%s)" % (desc, got))
     else:
         bad("%s: ожидалось %r, получено %r" % (desc, want, got))
-
 
 def sh(cmd, check_rc=True, timeout=600):
     r = subprocess.run(cmd, cwd=BASE, capture_output=True, text=True, timeout=timeout)
@@ -63,7 +46,6 @@ def sh(cmd, check_rc=True, timeout=600):
             "команда %s упала (%s):\n%s\n%s" % (" ".join(cmd), r.returncode, r.stdout[-3000:], r.stderr[-3000:])
         )
     return r
-
 
 def http(method, url, body=None, timeout=15):
     """HTTP-запрос. Если опубликованный порт недоступен (так бывает в WSL, где
@@ -99,11 +81,9 @@ def http(method, url, body=None, timeout=15):
                 return http(method, url, body, timeout)
         return 0, b""
 
-
 NETNS = {}
 NETNS_TRIED = set()
 ENGINE = "podman"
-
 
 def setup_netns(svc):
     """Найти PID контейнера сервиса и переключить транспорт на nsenter+curl."""
@@ -125,20 +105,17 @@ def setup_netns(svc):
                 return True
     return False
 
-
 def api_job(payload):
     code, body = http("POST", API + "/jobs", {"payload": payload})
     if code != 200:
         raise RuntimeError("api /jobs -> %s %s" % (code, body))
     return json.loads(body)["id"]
 
-
 def job_view(job_id):
     code, body = http("GET", API + "/jobs/" + str(job_id))
     if code != 200:
         raise RuntimeError("api /jobs/%s -> %s %s" % (job_id, code, body))
     return json.loads(body)
-
 
 def wait_ready(url, secs=90):
     deadline = time.time() + secs
@@ -151,7 +128,6 @@ def wait_ready(url, secs=90):
             pass
         time.sleep(0.5)
     return False
-
 
 def wait_all_done(ids, secs=120):
     """Ждёт завершения всех задач, возвращает список JobView."""
@@ -169,7 +145,6 @@ def wait_all_done(ids, secs=120):
         time.sleep(0.2)
     return [views.get(i, {"status": "timeout"}) for i in ids]
 
-
 def container_ip(engine, service, project_hint="lab4"):
     """IP-адрес контейнера сервиса (нужно в WSL, где публикация портов через
     rootlessport может не работать)."""
@@ -183,7 +158,6 @@ def container_ip(engine, service, project_hint="lab4"):
         if service in name:
             return parts[1]
     return None
-
 
 def pick_base(engine, prefer_url, service, port):
     """Сначала пробуем опубликованный порт, потом IP контейнера."""
@@ -204,7 +178,6 @@ def pick_base(engine, prefer_url, service, port):
         except Exception:
             pass
     return prefer_url
-
 
 def main():
     global API, LB, ENGINE
@@ -239,9 +212,6 @@ def main():
     up_ok = True
     try:
         sh(compose + ["down", "-v"], check_rc=False, timeout=120)
-        # podman-compose держит контейнеры в поде: если под остался от предыдущего
-        # прогона (например, собранного из старого образа), `up` переиспользует
-        # старые контейнеры — поэтому под сносим принудительно
         for pname in sh([engine, "pod", "ps", "--format", "{{.Name}}"], check_rc=False).stdout.split():
             if "lab4" in pname:
                 sh([engine, "pod", "rm", "-f", pname], check_rc=False)
@@ -274,7 +244,6 @@ def main():
             return 1
         ok("lb готов")
 
-        # --- сколько реплик реально видит балансировщик
         code, body = http("GET", LB + "/healthz")
         targets = json.loads(body).get("targets", []) if code == 200 else []
         replicas_seen = len(set(targets))
@@ -283,7 +252,6 @@ def main():
         else:
             bad("балансировщик видит только %d реплик(и): %r" % (replicas_seen, targets))
 
-        # --- асинхронные задачи через api
         jobs = 120
         ids = [api_job("payload-%d" % i) for i in range(jobs)]
         ok("отправлено задач: %d" % jobs)
@@ -309,7 +277,6 @@ def main():
             else:
                 bad("перекос: одна реплика сделала %d из %d задач" % (top, jobs))
 
-        # --- синхронные запросы через балансировщик
         lb_workers = collections.Counter()
         for i in range(max(20, SCALE * 6)):
             code, body = http("GET", LB + "/compute?payload=sync-%d" % i)
@@ -321,19 +288,15 @@ def main():
         else:
             bad("балансировщик использовал только %d реплик" % len(lb_workers))
 
-        # --- сводка брокера
         code, body = http("GET", API + "/stats")
         stats = json.loads(body) if code == 200 else {}
         check("брокер насчитал завершённых задач", jobs, stats.get("done"))
         check("очередь пуста", 0, stats.get("queued"))
 
-        # --- отказ реплики
         names = sh([engine, "ps", "--format", "{{.Names}}"], check_rc=False).stdout.split()
         workers = [n for n in names if "worker" in n]
         if len(workers) >= 2:
             victim = workers[0]
-            # «медленные» задачи гарантируют, что все воркеры заняты, а убиваем
-            # именно ту реплику, у которой есть задача в работе
             jobs_slow = {}
             for i in range(SCALE):
                 jobs_slow[api_job("slow:after-fail-%d" % i)] = None
@@ -364,7 +327,6 @@ def main():
             done2 = [v for v in views2 if v["status"] == "done" and v.get("verified")]
             check("задачи убитого воркера доделаны другими репликами", SCALE, len(done2))
 
-            # задачи убитого воркера должны были вернуться в очередь (lease)
             code, body = http("GET", API + "/stats")
             st = json.loads(body) if code == 200 else {}
             if st.get("requeued", 0) >= 1:
@@ -385,7 +347,6 @@ def main():
     print()
     print("итого: %d, провалов: %d" % (total, fails))
     return 0 if fails == 0 else 1
-
 
 if __name__ == "__main__":
     sys.exit(main())
