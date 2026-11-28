@@ -1,0 +1,14 @@
+# артефакты сборки
+lab3-hardlinks/hl
+lab4-microservice/dist/
+*.o
+*.ko
+*.mod
+*.mod.c
+modules.order
+Module.symvers
+*.pdf
+
+# временные каталоги и логи тестов
+lab2-concurrent-container/logs/
+*.log
